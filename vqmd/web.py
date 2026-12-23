@@ -10,7 +10,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .core import DOCS, IMAGES, VIDEOS, VQMD
 
-app = FastAPI(title="VQMD", version="0.1.0")
+app = FastAPI(title="VQMD", version="0.2.0")
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
 )
@@ -43,6 +43,7 @@ def convert(
     check: str = Form("", max_length=100),
     encoding: str = Form("bytes"),
     ocr: bool = Form(True),
+    comparison: bool = Form(False),
 ):
     ext = Path(file.filename or "").suffix.lower()
     if ext not in IMAGES | VIDEOS | DOCS:
@@ -56,6 +57,10 @@ def convert(
                 raise HTTPException(413, "Choose a file under 25 MiB")
             path = Path(folder) / ("input" + ext)
             path.write_bytes(data)
+            if comparison:
+                from .compare import compare
+
+                return {"results": compare(path, encoding=encoding, limit=60, ocr=ocr)}
             r = VQMD().convert(
                 path,
                 budget,
@@ -76,3 +81,11 @@ def convert(
         ) from exc
     finally:
         busy.release()
+
+
+@app.get("/benchmarks")
+def measurements():
+    import csv
+
+    with Path(__file__).with_name("results.csv").open(encoding="utf8", newline="") as f:
+        return list(csv.DictReader(f))

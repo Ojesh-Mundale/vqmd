@@ -167,9 +167,93 @@
         min-height: 320px;
       }
     }
+    #compare {
+      background: #e9f1eb;
+      color: #055847;
+      margin-top: 10px;
+    }
+    #results {
+      margin: 24px 0;
+      background: #fff;
+      padding: 24px;
+      border-radius: 16px;
+    }
+    #results p {
+      font-size: 14px;
+      margin: 10px 0 20px;
+    }
+    #results details {
+      border-top: 1px solid #dce2da;
+      padding: 15px 0;
+    }
+    #results summary {
+      cursor: pointer;
+      letter-spacing: 0;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    #results pre {
+      color: #163f3a;
+      background: #f4f7f2;
+      padding: 12px;
+      font-size: 13px;
+    }
+    #results meter {
+      width: 100%;
+      height: 14px;
+    }
+    #bench {
+      margin-top: 24px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 24px;
+    }
+    #bench summary {
+      cursor: pointer;
+      line-height: 1.6;
+    }
+    #bench p {
+      font-size: 14px;
+      margin: 12px 0;
+    }
+    #bench .scroll {
+      overflow-x: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      text-align: right;
+      white-space: nowrap;
+      padding: 10px;
+      border-bottom: 1px solid #e0e8e5;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+      padding-left: 0;
+    }
+    #stats tr:first-child {
+      color: #026855;
+      font-weight: bold;
+    }
+    #bench select {
+      max-width: 100%;
+      font-size: 14px;
+    }
+    #bench a {
+      color: #036b57;
+      text-decoration: underline;
+      background: none;
+      padding: 0;
+    }
   </style>
   <main>
-    <header><b>VQMD</b><small>● LOCAL / 0.1.0</small></header>
+    <header><b>VQMD</b><small>● LOCAL / 0.2.0</small></header>
     <h1>Keep the changes.</h1>
     <p>
       Turn a screenshot, video or document into a compact Markdown timeline.
@@ -211,6 +295,7 @@
           ><input id="ocr" type="checkbox" checked /> Read on-screen text</label
         >
         <button id="run">Convert locally →</button>
+        <button type="submit" id="compare">Compare full outputs ↓</button>
       </form>
       <section>
         <div class="row"><small>02 / OUTPUT</small><small>.vqmd</small></div>
@@ -222,6 +307,60 @@
         </div>
       </section>
     </div>
+    <div id="results" hidden aria-live="polite">
+      <small>03 / LOCAL COMPARISON</small>
+      <p id="note"></p>
+      <div id="rows"></div>
+      <p>
+        Expand a row to inspect its text. Full comparisons ignore budget,
+        priority and checks. Use short files of up to 60 seconds or 60 document
+        units. MarkItDown reads the entire file. FFmpeg extracts scene text
+        only. Cloud models are unavailable.
+      </p>
+    </div>
+    <details id="bench">
+      <summary>BENCHMARKS / Explore 107 local inputs</summary>
+      <p>
+        Browse measured outputs from one run. Choose a group or inspect a single
+        file.
+      </p>
+      <div class="row">
+        <label
+          >Group<select id="group">
+            <option value="recording">Browser recordings</option>
+            <option value="clip">Sample clips</option>
+            <option value="photo">Sample images</option>
+            <option value="screen">Screenshots</option>
+            <option value="pdf">PDF pages</option>
+          </select></label
+        >
+        <label>File<select id="case"></select></label>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Outputs</th>
+              <th>Total tokens</th>
+              <th>Median ms</th>
+              <th>Word hits</th>
+            </tr>
+          </thead>
+          <tbody id="stats"></tbody>
+        </table>
+      </div>
+      <p id="finding"></p>
+      <p>
+        Counts use cl100k_base. Empty output has no token score. Word hits
+        measure matching reference words, not factual accuracy. FFmpeg OCR only
+        extracts text. No cloud models ran.
+        <a
+          href="https://github.com/Ojesh-Mundale/vqmd/blob/main/docs/local-benchmark.md"
+          >Read the methodology</a
+        >
+      </p>
+    </details>
     <footer>
       Trusted files only · 25 MiB · Up to 60 samples at about 1 fps or 60
       document units. Token counts require a one-time vocabulary download. The
@@ -231,6 +370,60 @@
   <script>
     const $ = (id) => document.getElementById(id),
       form = $("form");
+    let results;
+    const subset = () =>
+      results.filter((x) => x.file.startsWith($("group").value + "/"));
+    function showStats() {
+      const selected = subset().filter(
+        (x) => !$("case").value || x.file === $("case").value,
+      );
+      const stats = $("stats");
+      stats.replaceChildren();
+      const totals = {};
+      for (const method of new Set(selected.map((x) => x.method))) {
+        const rows = selected.filter((x) => x.method === method),
+          n = rows.length,
+          ok = rows.filter((x) => x.status === "ok").length;
+        const sum = (k) => rows.reduce((s, x) => s + Number(x[k]), 0);
+        const times = rows.map((x) => Number(x.ms)).sort((a, b) => a - b);
+        const ms =
+          (times[Math.floor(n / 2)] + times[Math.floor((n - 1) / 2)]) / 2;
+        const tr = stats.insertRow();
+        for (const v of [
+          method,
+          ok + "/" + n,
+          ok ? sum("tokens").toLocaleString("en-US") : "—",
+          ms.toFixed(1),
+          sum("expected") && ok ? sum("found") + "/" + sum("expected") : "—",
+        ])
+          tr.insertCell().textContent = v;
+        if (ok === n) totals[method] = sum("tokens");
+      }
+      const ratio = totals.VQMD / totals["Plain Markdown"];
+      $("finding").textContent = Number.isFinite(ratio)
+        ? "VQMD used " +
+          (Math.abs(1 - ratio) * 100).toFixed(1) +
+          "% " +
+          (ratio > 1 ? "more" : "fewer") +
+          " tokens than the plain Markdown baseline in this selection."
+        : "No paired result.";
+    }
+    $("group").onchange = () => {
+      $("case").replaceChildren(new Option("All files", ""));
+      for (const f of new Set(subset().map((r) => r.file)))
+        $("case").add(new Option(f.split("/")[1], f));
+      showStats();
+    };
+    $("case").onchange = showStats;
+    $("bench").ontoggle = async () => {
+      if (results || !$("bench").open) return;
+      try {
+        results = await (await fetch("/benchmarks")).json();
+        $("group").onchange();
+      } catch {
+        $("finding").textContent = "Could not load benchmark data.";
+      }
+    };
     $("sample").onclick = () => {
       const canvas = document.createElement("canvas");
       canvas.width = 880;
@@ -254,6 +447,10 @@
       e.preventDefault();
       const data = new FormData(form);
       data.set("ocr", $("ocr").checked);
+      const comparing = e.submitter === $("compare");
+      data.set("comparison", comparing);
+      $("results").hidden = true;
+      $("compare").disabled = true;
       $("run").disabled = true;
       $("copy").disabled = true;
       $("save").hidden = true;
@@ -271,6 +468,50 @@
           throw Error(msg);
         }
         const r = JSON.parse(raw);
+        if (comparing) {
+          const rows = $("rows"),
+            unit = data.get("encoding") === "bytes" ? "bytes" : "tokens";
+          rows.replaceChildren();
+          const top = Math.max(1, ...r.results.map((x) => x.tokens || 0));
+          for (const row of r.results) {
+            const details = document.createElement("details"),
+              summary = document.createElement("summary"),
+              bar = document.createElement("meter"),
+              text = document.createElement("pre");
+            const label =
+              row.status === "ok"
+                ? row.tokens + " " + unit
+                : row.status === "empty"
+                  ? "No text returned"
+                  : row.status === "ModuleNotFoundError"
+                    ? "Install optional dependencies"
+                    : row.status;
+            summary.textContent =
+              row.method + " · " + label + " · " + row.ms + " ms";
+            bar.max = top;
+            bar.value = row.tokens || 0;
+            summary.append(bar);
+            text.textContent = row.content || "No comparable output.";
+            details.append(summary, text);
+            rows.append(details);
+          }
+          const [v, p] = r.results;
+          $("note").textContent =
+            v.tokens && p.tokens
+              ? "VQMD used " +
+                Math.abs(v.tokens - p.tokens) +
+                " " +
+                (v.tokens > p.tokens ? "more " : "fewer ") +
+                unit +
+                " than plain Markdown. Check the content before judging quality."
+              : "Some outputs could not be compared.";
+          $("preview").textContent = v.content;
+          $("status").textContent =
+            "Full output comparison below. Convert separately to apply your budget.";
+          $("results").hidden = false;
+          $("results").scrollIntoView({ behavior: "smooth" });
+          return;
+        }
         $("preview").textContent = r.text;
         $("status").textContent = [
           r.tokens + " " + r.unit,
@@ -288,6 +529,7 @@
         $("status").textContent = err.message;
       } finally {
         $("run").disabled = false;
+        $("compare").disabled = false;
       }
     };
     $("copy").onclick = async () => {

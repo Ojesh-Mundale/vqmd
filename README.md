@@ -2,7 +2,15 @@
 
 **Turn a screen recording into a timeline a text model can read.** VQMD extracts visible text, colors and movements, removes repeated observations and fits complete events into a chosen token budget.
 
-[Quick start](#quick-start) · [Format](docs/format.md) · [Benchmark](docs/benchmark.md) · [Contribute](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Format](docs/format.md) · [107-file benchmark](docs/local-benchmark.md) · [Contribute](CONTRIBUTING.md)
+
+## When does it save tokens?
+
+On eight controlled browser recordings, VQMD used **63.1% fewer tokens** than writing every sampled frame as Markdown. On three other clips it used **13.7% more**. The clearest use case is a screen where text stays visible for several seconds.
+
+[See the 107-file study](docs/local-benchmark.md) for a separate PDF comparison with Microsoft MarkItDown, word checks, timings, unsupported formats and all per-file results. No paid video models were tested.
+
+## Example
 
 A twelve-second build recording has three status changes. Here are the OCR rows from the [full output](examples/build.vqmd).
 
@@ -22,11 +30,11 @@ Use Python 3.10+ in a virtual environment. Install Tesseract with English langua
 ```sh
 git clone https://github.com/Ojesh-Mundale/vqmd.git
 cd vqmd
-python -m pip install ".[web,docs]"
+python -m pip install ".[web,docs,compare]"
 vqmd --serve
 ```
 
-Open [the local playground](http://127.0.0.1:8844) and click **Try sample**. Stop the server with Ctrl+C. The app accepts trusted local files up to 25 MiB and reads up to 60 samples or document units. The same server exposes [API docs](http://127.0.0.1:8844/docs). Keep it on loopback.
+Open [the local playground](http://127.0.0.1:8844) and click **Try sample**. Click **Compare full outputs** to inspect each local method. Expand **Benchmarks** to explore all 107 files without rerunning conversions. Install FFmpeg for the scene OCR baseline. Omit the compare extra if you do not need MarkItDown. Stop the server with Ctrl+C. The app accepts trusted local files up to 25 MiB and reads up to 60 samples or document units. The same server exposes [API docs](http://127.0.0.1:8844/docs). Keep it on loopback.
 
 ## Command line
 
@@ -85,6 +93,6 @@ The model option sends selected frames to Ollama on 127.0.0.1:11434. Install and
 
 ## Roadmap
 
-Next priorities are adaptive sampling for brief events, multilingual OCR tests and a held-out comparison against other video pipelines. See [contribution ideas](CONTRIBUTING.md).
+Next priorities are adaptive sampling for brief events, multilingual OCR tests and a held-out evaluation of answer accuracy. See [contribution ideas](CONTRIBUTING.md).
 
 Created by [Ojesh Mundale](https://github.com/Ojesh-Mundale) · [Apache 2.0](LICENSE)
