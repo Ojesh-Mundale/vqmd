@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this software if you use it in your research."
+title: "VQMD — Visual Quantized Markdown"
+type: software
+version: 0.1.0
+authors:
+  - family-names: Mundale
+    given-names: Ojesh
+repository-code: "https://github.com/Ojesh-Mundale/vqmd"
+license: Apache-2.0
